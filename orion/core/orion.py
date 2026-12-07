@@ -37,6 +37,8 @@ from orion.application.goals import (
     GoalProposalTranslator,
 )
 from orion.application.missions import (
+    LessonLibrary,
+    LessonReflector,
     MissionApplicationHandler,
     MissionCoordinationRepository,
     MissionCoordinator,
@@ -602,6 +604,17 @@ class Orion:
                 )),
             ),
         )
+        self.lesson_library = self.services.register(
+            "lesson_library",
+            LessonLibrary(
+                self.paths.lessons,
+                forbidden_root=self.paths.install_root,
+                max_bytes=int(self.config_manager.get(
+                    "lessons.max_record_bytes",
+                    262_144,
+                )),
+            ),
+        )
         self.mission_coordinator = self.services.register(
             "mission_coordinator",
             MissionCoordinator(
@@ -615,6 +628,7 @@ class Orion:
                         kind, target, **kwargs
                     )
                 ),
+                lesson_reflector=LessonReflector(self.brain.ask, self.lesson_library),
             ),
         )
         self.mission_application = self.services.register(

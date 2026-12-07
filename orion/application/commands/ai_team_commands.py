@@ -421,6 +421,19 @@ class AiTeamApplicationHandler:
         except Exception:  # noqa: BLE001 - recording must never break a rollback
             pass
 
+    def _relevant_lessons(self, goal: str) -> tuple:
+        """Best-effort lesson retrieval; an empty result never breaks planning."""
+        library = getattr(self.runtime, "lesson_library", None)
+        if library is None:
+            return ()
+        try:
+            relevant = library.relevant(goal, limit=5)
+        except Exception:  # noqa: BLE001 - lessons are planning context only
+            return ()
+        if not isinstance(relevant, (list, tuple)):
+            return ()
+        return tuple(relevant)
+
     def list(self, *, limit: int = 5) -> ApplicationResult:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
             return ApplicationResult.failure(
@@ -491,6 +504,7 @@ class AiTeamApplicationHandler:
                 errors=("AI Team goal cannot be empty.",),
             )
         selected = tuple(str(item).strip() for item in request.selected_agents if str(item).strip())
+        lessons = self._relevant_lessons(goal)
         try:
             if (
                 not selected
@@ -498,7 +512,7 @@ class AiTeamApplicationHandler:
                 and str(request.model or "auto") == "auto"
                 and request.task_id is None
             ):
-                task = self.team.plan(goal)
+                task = self.team.plan(goal, lessons=lessons)
             else:
                 task = self.team.plan(
                     goal,
@@ -506,6 +520,7 @@ class AiTeamApplicationHandler:
                     provider=str(request.provider or "auto"),
                     model=str(request.model or "auto"),
                     task_id=request.task_id,
+                    lessons=lessons,
                 )
         except (OSError, PermissionError, TeamPlanningError, ValueError) as exc:
             task_id = str(getattr(exc, "task_id", "")).strip()

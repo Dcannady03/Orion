@@ -74,6 +74,10 @@ class OrionPaths:
         return self.user_root / "missions"
 
     @property
+    def lessons(self) -> Path:
+        return self.user_root / "lessons"
+
+    @property
     def logs(self) -> Path:
         return self.user_root / "logs"
 

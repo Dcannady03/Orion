@@ -86,6 +86,7 @@ class MissionCoordinator:
         clock=None,
         attempt_id_factory=None,
         recovery_recorder=None,
+        lesson_reflector=None,
     ) -> None:
         if not isinstance(mission_service, MissionService):
             raise TypeError("Mission Coordinator requires MissionService.")
@@ -95,6 +96,10 @@ class MissionCoordinator:
             )
         if recovery_recorder is not None and not callable(recovery_recorder):
             raise TypeError("Mission Coordinator recovery recorder must be callable.")
+        if lesson_reflector is not None and not callable(
+            getattr(lesson_reflector, "reflect", None)
+        ):
+            raise TypeError("Mission Coordinator lesson reflector must provide reflect().")
         self.mission_service = mission_service
         self.team_application = team_application
         self.audit_repository = audit_repository
@@ -104,6 +109,7 @@ class MissionCoordinator:
             lambda: f"mission-attempt-{uuid4().hex}"
         )
         self._recovery_recorder = recovery_recorder
+        self._lesson_reflector = lesson_reflector
         self._lock = RLock()
 
     def preview(
@@ -308,6 +314,11 @@ class MissionCoordinator:
                     expected_attempt_id=reserved.attempt_id,
                 )
                 self._append_attempt_history(completed, history_warnings)
+                if (
+                    updated.status in {MissionStatus.COMPLETED, MissionStatus.FAILED}
+                    and dispatch.previous_status not in {"completed", "failed"}
+                ):
+                    self._reflect_lessons(updated, history_warnings)
 
                 warnings = tuple(dict.fromkeys((
                     *downstream.warnings,
@@ -1395,6 +1406,29 @@ class MissionCoordinator:
             warnings.append(
                 "The attempt could not be appended to the Mission attempt history."
             )
+
+    def _reflect_lessons(
+        self,
+        mission: Mission,
+        warnings: list[str],
+    ) -> None:
+        """Best-effort lesson reflection; never breaks an advance."""
+        if self._lesson_reflector is None:
+            return
+        try:
+            history = self.audit_repository.read_attempt_history(mission.mission_id)
+        except Exception:  # noqa: BLE001 - reflection evidence is best-effort
+            history = ()
+        try:
+            lesson = self._lesson_reflector.reflect(
+                mission, mission.status.value, history
+            )
+        except Exception:  # noqa: BLE001 - reflection must never break an advance
+            warnings.append("A lesson could not be reflected for this Mission.")
+            return
+        if lesson is not None:
+            snippet = " ".join(str(lesson.lesson).split())[:120]
+            warnings.append(f"Lesson recorded: {lesson.lesson_id} - {snippet}")
 
     def _append_resolution_history(
         self,
