@@ -8,6 +8,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
+from orion.core.sanitize import sanitize_incoming_text
+
 
 SENSITIVE_TERMS = (
     "run command", "shell", "powershell", "cmd.exe", "terminal",
@@ -204,7 +206,8 @@ class DiscordMessageHandler:
 
     @staticmethod
     def normalize(text: str) -> str:
-        prompt = text.strip()
+        prompt, _removed = sanitize_incoming_text(text)
+        prompt = prompt.strip()
         if prompt.lower().startswith("ask "):
             prompt = prompt[4:].strip()
         return prompt

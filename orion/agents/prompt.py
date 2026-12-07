@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Iterable
 
 from orion.agents.models import AgentRunSnapshot, ManagedAgentDefinition
+from orion.core.sanitize import sanitize_incoming_text
 
 
 ORION_AGENT_OUTPUT_CONTRACT = """Return exactly one JSON object and no Markdown:
@@ -33,7 +34,8 @@ class AgentPromptBuilder:
 
     @staticmethod
     def _clean(value: str, maximum: int) -> str:
-        text = str(value).replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n")
+        cleaned, _removed = sanitize_incoming_text(str(value))
+        text = cleaned.replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n")
         return text[:maximum]
 
     def build_system_prompt(

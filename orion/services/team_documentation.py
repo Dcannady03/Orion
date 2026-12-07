@@ -16,6 +16,7 @@ from typing import Any, Callable, Mapping
 
 import yaml
 
+from orion.core.sanitize import sanitize_incoming_text
 from orion.services.team_roles import ROLE_SPEC_BY_NAME, ResolvedTeamRole, TeamRoleSnapshot
 from orion.services.team_validation import AutomaticValidationService, ValidationAttempt
 from orion.services.workspace import WorkspaceCapabilities
@@ -124,6 +125,7 @@ def _safe_text(value: Any, *, maximum: int = 1_000, required: bool = False) -> s
     text = value.strip()
     if required and not text:
         raise ValueError("Documentation review text fields cannot be empty.")
+    text, _removed = sanitize_incoming_text(text)
     for pattern in SECRET_PATTERNS:
         text = pattern.sub("[REDACTED]", text)
     text = " ".join(text.split())
