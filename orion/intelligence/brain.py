@@ -11,9 +11,10 @@ Responsibilities:
 - Provide a future home for memory, tools, skills, and agents
 """
 
+from orion.conversation import ContextBuilder
+from orion.core.sanitize import sanitize_incoming_text
 from orion.intelligence.identity import IdentityPrompt
 from orion.intelligence.intent import IntentDetector
-from orion.conversation import ContextBuilder
 
 
 class Brain:
@@ -48,7 +49,7 @@ class Brain:
         identity prompt. Later this method can add memory, context, skill
         routing, approval checks, and model selection.
         """
-        prompt = prompt.strip()
+        prompt, _removed = sanitize_incoming_text(prompt.strip())
 
         if not prompt:
             return "Usage: ask <your question>"

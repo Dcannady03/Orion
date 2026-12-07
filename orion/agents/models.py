@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Mapping
 
+from orion.core.sanitize import sanitize_incoming_text
+
 
 AGENT_SCHEMA_VERSION = 1
 AGENT_SCOPES = frozenset({"permanent", "workspace"})
@@ -66,7 +68,8 @@ def _text(
 ) -> str:
     if not isinstance(value, str):
         raise ValueError(f"{label} must be a string.")
-    normalized = value.strip()
+    cleaned, _removed = sanitize_incoming_text(value)
+    normalized = cleaned.strip()
     if required and not normalized:
         raise ValueError(f"{label} must be a non-empty string.")
     if len(normalized) > maximum:

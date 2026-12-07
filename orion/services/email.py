@@ -14,6 +14,8 @@ from time import monotonic
 from typing import Callable, Iterable, Protocol
 from urllib.parse import quote
 
+from orion.core.sanitize import sanitize_incoming_text
+
 from orion.services.base import ServiceResult, ServiceState, ServiceStatus
 from orion.services.briefing import BriefingItem, BriefingPriority
 from orion.services.oauth import (
@@ -195,7 +197,8 @@ class EmailProvider:
 
 def _clean_text(value: object, *, limit: int = 10_000) -> str:
     text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", str(value or ""))
-    return text.strip()[:limit]
+    cleaned, _removed = sanitize_incoming_text(text)
+    return cleaned.strip()[:limit]
 
 
 def redact_email_text(value: object, *, limit: int = MAX_DISPLAY_BYTES) -> str:

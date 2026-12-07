@@ -7,6 +7,7 @@ from pathlib import Path
 from threading import RLock
 
 from orion.conversation.message import ConversationMessage
+from orion.core.sanitize import sanitize_incoming_text
 
 
 class ConversationService:
@@ -58,7 +59,8 @@ class ConversationService:
         temp.replace(path)
 
     def add(self, role: str, content: str) -> ConversationMessage:
-        message = ConversationMessage.create(role, content)
+        cleaned, _removed = sanitize_incoming_text(content)
+        message = ConversationMessage.create(role, cleaned)
         with self._lock:
             path = self._path()
             messages = self._read(path)

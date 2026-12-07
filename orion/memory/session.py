@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from threading import RLock
 
+from orion.core.sanitize import sanitize_incoming_text
+
 
 class SessionMemory:
     """Thread-safe key/value memory that lasts until Orion shuts down."""
@@ -24,8 +26,10 @@ class SessionMemory:
 
     def set(self, key: str, value: object) -> str:
         """Store a value and return the normalized key."""
-        normalized = self._normalize_key(key)
-        text = str(value).strip()
+        cleaned_key, _removed = sanitize_incoming_text(str(key))
+        normalized = self._normalize_key(cleaned_key)
+        text, _removed = sanitize_incoming_text(str(value))
+        text = text.strip()
         if not text:
             raise ValueError("Memory value cannot be empty.")
         with self._lock:

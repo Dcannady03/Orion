@@ -1,6 +1,8 @@
 """Build concise AI context from Orion services."""
 from __future__ import annotations
 
+from orion.core.sanitize import sanitize_incoming_text
+
 
 class ContextBuilder:
     def __init__(self, conversation, memory=None, project_context=None, knowledge_index=None, max_messages: int = 8, max_chars: int = 6000):
@@ -55,4 +57,5 @@ class ContextBuilder:
             if summary:
                 sections.append(summary)
         result = "\n\n".join(sections)
-        return result[-self.max_chars:]
+        cleaned, _removed = sanitize_incoming_text(result)
+        return cleaned[-self.max_chars:]
