@@ -677,7 +677,9 @@ Options:
             self.assertTrue(bridge.store.approval_used(task.task_id, approval.approval_id))
             self.assertEqual(len(runner.calls), 1)
             prompt.assert_called_once_with("> ")
-            team.plan.assert_called_once_with("Implement the approved bridge")
+            team.plan.assert_called_once_with(
+                "Implement the approved bridge", lessons=()
+            )
             rendered = "\n".join(str(call.args[0]) for call in output.call_args_list if call.args)
             self.assertIn("Approve this exact plan?", rendered)
             self.assertIn("Approval ID: approval-test-001", rendered)

@@ -268,7 +268,9 @@ class AiTeamHandlerTests(unittest.TestCase):
             ["team.approve", "team.show"],
         )
         json.loads(result.to_json())
-        self.assertEqual(team.plan_calls, [("Prepare Orion for release", {})])
+        self.assertEqual(
+            team.plan_calls, [("Prepare Orion for release", {"lessons": ()})]
+        )
 
     def test_list_and_show_return_structured_tasks(self):
         team = FakeTeam()

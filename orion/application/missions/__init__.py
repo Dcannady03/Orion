@@ -30,6 +30,12 @@ from orion.application.missions.coordinator import (
     MissionDispatchUncertainError,
     MissionStalePreviewError,
 )
+from orion.application.missions.lessons import (
+    Lesson,
+    LessonLibrary,
+    LessonReflector,
+    format_for_planning,
+)
 from orion.application.missions.models import (
     MISSION_SCHEMA_VERSION,
     Mission,
@@ -54,6 +60,9 @@ from orion.application.missions.translator import (
 
 __all__ = [
     "MISSION_SCHEMA_VERSION",
+    "Lesson",
+    "LessonLibrary",
+    "LessonReflector",
     "Mission",
     "MissionAdvanceAudit",
     "MissionAdvanceDispatch",
@@ -89,5 +98,6 @@ __all__ = [
     "MissionStalePreviewError",
     "MissionValidation",
     "MISSION_PROGRESS",
+    "format_for_planning",
     "parse_attempt_history_entry",
 ]

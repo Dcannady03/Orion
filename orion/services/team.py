@@ -581,6 +581,7 @@ risks (array of concise risks), next_action (string)."""
         provider: str = "auto",
         model: str = "auto",
         task_id: str | None = None,
+        lessons: tuple[Lesson, ...] = (),
     ) -> TeamTask:
         if not bool(self.config.get("team.enabled", True)):
             raise ValueError("AI Team is disabled in configuration.")
@@ -626,6 +627,15 @@ risks (array of concise risks), next_action (string)."""
                 "Produce a provider-neutral plan with clear boundaries, tests, configuration, "
                 "persistence, and documentation considerations."
             )
+            # Local import: importing the missions package at module level
+            # would re-enter ai_team_commands via coordinator (circular import).
+            from orion.application.missions.lessons import Lesson, format_for_planning
+
+            selected_lessons = tuple(
+                lesson for lesson in (lessons or ()) if isinstance(lesson, Lesson)
+            )
+            if selected_lessons:
+                architect_prompt += "\n\n" + format_for_planning(selected_lessons)
             architect, architect_usage, architect_metadata = self._run_role(
                 "architect",
                 architect_prompt,
