@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orion Command Center</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0f17; --panel:#131a29; --line:#24314d;
+          --text:#e8edf7; --muted:#93a3bf; --accent:#5ea8ff; --bad:#ff7a7a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,sans-serif;
+         background:var(--bg); color:var(--text); }
+  main { max-width:860px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:22px; margin:8px 0 2px; letter-spacing:.4px; }
+  h2 { font-size:15px; margin:0 0 10px; color:var(--muted);
+       text-transform:uppercase; letter-spacing:1px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:18px; }
+  .card { background:var(--panel); border:1px solid var(--line);
+          border-radius:14px; padding:16px; margin-bottom:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+          gap:12px; margin-bottom:14px; }
+  .stat { background:var(--panel); border:1px solid var(--line);
+          border-radius:14px; padding:14px; }
+  .stat .n { font-size:28px; font-weight:700; }
+  .stat .l { color:var(--muted); font-size:12px; text-transform:uppercase;
+             letter-spacing:1px; margin-top:2px; }
+  input[type=password] { width:100%; padding:13px; border-radius:10px;
+    border:1px solid var(--line); background:#0d1422; color:var(--text);
+    font-size:16px; }
+  button { width:100%; padding:13px; border:0; border-radius:10px;
+    background:var(--accent); color:#04101f; font-size:16px; font-weight:700;
+    margin-top:12px; cursor:pointer; }
+  button:disabled { opacity:.55; }
+  button.ghost { background:transparent; color:var(--muted);
+    border:1px solid var(--line); width:auto; padding:8px 14px;
+    font-size:13px; margin-top:0; }
+  .row { display:flex; justify-content:space-between; align-items:center;
+         gap:10px; }
+  .err { color:var(--bad); font-size:14px; min-height:20px; margin-top:10px; }
+  .item { border-top:1px solid var(--line); padding:10px 0; font-size:14px; }
+  .item:first-of-type { border-top:0; }
+  .item .t { font-weight:600; }
+  .item .m { color:var(--muted); font-size:12.5px; margin-top:2px;
+             word-break:break-word; }
+  .empty { color:var(--muted); font-size:14px; }
+  details { margin-top:6px; }
+  summary { color:var(--muted); font-size:13px; cursor:pointer; }
+  pre { overflow:auto; font-size:11.5px; background:#0d1422; padding:12px;
+        border-radius:10px; border:1px solid var(--line); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row">
+    <div>
+      <h1>Orion</h1>
+      <div class="sub">Command Center</div>
+    </div>
+    <button id="logout" class="ghost hidden">Log out</button>
+  </div>
+
+  <section id="login" class="card hidden">
+    <h2>Log in</h2>
+    <form id="login-form">
+      <input id="password" type="password" autocomplete="current-password"
+             placeholder="Server password" required>
+      <button id="login-btn" type="submit">Log in</button>
+      <div id="login-err" class="err"></div>
+    </form>
+  </section>
+
+  <section id="dash" class="hidden">
+    <div class="grid" id="stats"></div>
+    <div id="sections"></div>
+    <div class="card">
+      <h2>Snapshot</h2>
+      <details>
+        <summary>Raw snapshot JSON</summary>
+        <pre id="raw"></pre>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+let csrfToken = "";
+
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[c]));
+
+async function api(path, options = {}) {
+  const headers = Object.assign({ "Content-Type": "application/json" },
+                                options.headers || {});
+  if (csrfToken && options.method && options.method !== "GET") {
+    headers["X-CSRF-Token"] = csrfToken;
+  }
+  const res = await fetch(path, Object.assign({}, options, { headers }));
+  let body = null;
+  try { body = await res.json(); } catch (e) { /* non-JSON */ }
+  return { status: res.status, body };
+}
+
+function showLogin(message) {
+  $("dash").classList.add("hidden");
+  $("logout").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  if (message) $("login-err").textContent = message;
+}
+
+function titleOf(item) {
+  if (!item || typeof item !== "object") return String(item ?? "");
+  return item.title || item.name || item.summary || item.id ||
+         item.job_id || item.mission_id || "Item";
+}
+function metaOf(item) {
+  if (!item || typeof item !== "object") return "";
+  const bits = [];
+  for (const k of ["status", "stage", "priority", "next_action",
+                   "updated_at", "created_at"]) {
+    if (item[k]) bits.push(k.replace(/_/g, " ") + ": " + item[k]);
+  }
+  return bits.join(" · ");
+}
+
+function renderList(title, items) {
+  const rows = (items || []).slice(0, 20).map((item) =>
+    `<div class="item"><div class="t">${esc(titleOf(item))}</div>` +
+    (metaOf(item) ? `<div class="m">${esc(metaOf(item))}</div>` : "") +
+    `</div>`).join("");
+  return `<div class="card"><h2>${esc(title)}</h2>` +
+    (rows || `<div class="empty">Nothing here.</div>`) + `</div>`;
+}
+
+function renderSnapshot(data) {
+  const snap = (data && (data.snapshot || data)) || {};
+  const awaitingApproval = snap.jobs_awaiting_approval || [];
+  const awaitingReview = snap.jobs_awaiting_review || [];
+  const active = snap.active_jobs || snap.jobs_active || [];
+  const queued = snap.queued_jobs || snap.jobs_queued || [];
+  const activity = snap.recent_activity || snap.activity || [];
+  const warnings = snap.warnings || [];
+
+  $("stats").innerHTML = [
+    [awaitingApproval.length, "Awaiting approval"],
+    [awaitingReview.length, "Awaiting review"],
+    [active.length, "Active jobs"],
+    [queued.length, "Queued jobs"],
+  ].map(([n, l]) =>
+    `<div class="stat"><div class="n">${esc(n)}</div>` +
+    `<div class="l">${esc(l)}</div></div>`).join("");
+
+  let html = "";
+  if (warnings.length) html += renderList("Warnings", warnings);
+  html += renderList("Awaiting approval", awaitingApproval);
+  html += renderList("Awaiting review", awaitingReview);
+  html += renderList("Active jobs", active);
+  html += renderList("Recent activity", activity);
+  $("sections").innerHTML = html;
+  $("raw").textContent = JSON.stringify(data, null, 2);
+}
+
+async function loadDashboard() {
+  const me = await api("/api/auth/me");
+  if (me.status !== 200) { showLogin(""); return; }
+  if (me.body && me.body.data && me.body.data.csrf_token) {
+    csrfToken = me.body.data.csrf_token;
+  }
+  const snap = await api("/api/snapshot");
+  if (snap.status !== 200) {
+    showLogin((snap.body && snap.body.message) || "Could not load snapshot.");
+    return;
+  }
+  $("login").classList.add("hidden");
+  $("dash").classList.remove("hidden");
+  $("logout").classList.remove("hidden");
+  renderSnapshot(snap.body.data || {});
+}
+
+$("login-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const btn = $("login-btn");
+  btn.disabled = true;
+  $("login-err").textContent = "";
+  try {
+    const res = await api("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ password: $("password").value }),
+    });
+    if (res.status === 200) {
+      if (res.body && res.body.data && res.body.data.csrf_token) {
+        csrfToken = res.body.data.csrf_token;
+      }
+      $("password").value = "";
+      await loadDashboard();
+    } else {
+      $("login-err").textContent =
+        (res.body && res.body.message) || "Login failed.";
+    }
+  } catch (e) {
+    $("login-err").textContent = "Could not reach Orion.";
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("logout").addEventListener("click", async () => {
+  await api("/api/auth/logout", { method: "POST", body: "{}" });
+  csrfToken = "";
+  showLogin("");
+});
+
+loadDashboard();
+</script>
+</body>
+</html>

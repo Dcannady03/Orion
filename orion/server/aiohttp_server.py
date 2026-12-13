@@ -24,6 +24,7 @@ import logging
 import threading
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 
 from aiohttp import web
@@ -34,6 +35,24 @@ from orion.server.config import ServerConfig
 from orion.server.errors import ApiError
 from orion.server.executor import DetachedExecutor
 from orion.server.reconcile import reconcile_startup
+
+# Phase C stage 1: the web Command Center is one static page with no
+# build step. It contains no data; every byte of state comes from the
+# authenticated /api/* endpoints, so serving the page itself needs no
+# session. Only these exact paths are served statically — everything
+# else goes through LocalApi's dispatch table and auth gate.
+WEB_INDEX_PATH = Path(__file__).parent / "web" / "index.html"
+WEB_STATIC_PATHS = frozenset({"/", "/index.html"})
+WEB_SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'none'; style-src 'unsafe-inline'; "
+        "script-src 'unsafe-inline'; connect-src 'self'; "
+        "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+}
 
 
 class LocalApiServer:
@@ -75,6 +94,7 @@ class LocalApiServer:
         self._semaphore: asyncio.Semaphore | None = None
         self._bound_address: tuple[str, int] | None = None
         self._started = False
+        self._web_index_cache: bytes | None = None
 
     # -- lifecycle -------------------------------------------------------
 
@@ -274,6 +294,11 @@ class LocalApiServer:
         started = time.monotonic()
         status = 500
         try:
+            if request.method == "GET" and request.path in WEB_STATIC_PATHS:
+                page = self._web_index()
+                if page is not None:
+                    status = 200
+                    return page
             response = await self._handle_bounded(request, request_id)
             status = response.status
             return self._to_web_response(response)
@@ -306,6 +331,29 @@ class LocalApiServer:
                     sort_keys=True,
                 )
             )
+
+    def _web_index(self) -> web.Response | None:
+        """The static Command Center page, or None when it is missing.
+
+        A missing page falls through to the API dispatch (which 401s
+        unauthenticated and 404s authenticated) rather than failing
+        the request: the API must keep working without the UI.
+        """
+        if self._web_index_cache is None:
+            try:
+                self._web_index_cache = WEB_INDEX_PATH.read_bytes()
+            except OSError:
+                self.logger.warning(
+                    "web Command Center page missing at %s", WEB_INDEX_PATH
+                )
+                return None
+        return web.Response(
+            body=self._web_index_cache,
+            status=200,
+            content_type="text/html",
+            charset="utf-8",
+            headers=dict(WEB_SECURITY_HEADERS),
+        )
 
     async def _handle_bounded(
         self, request: web.Request, request_id: str
