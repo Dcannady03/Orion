@@ -571,7 +571,14 @@ Job show uses the safe workspace name and displays workflow, Team task/run IDs,
 approval, active agent, assignments, recent activity, and next action. Linked job
 status/progress commands fail rather than contradicting Team state.
 
-## 17. Future GUI architecture
+## 17. GUI architecture
+
+The web Command Center (Phase C stage 1) is the first GUI: the headless
+server serves a static login page and read-only dashboard at `/`, rendering
+the same snapshot through the authenticated local API. See `SERVER.md`.
+Approval and job controls are stage 2.
+
+A future desktop GUI should call the application service or a thin local API that
 
 A future desktop GUI should call the application service or a thin local API that
 serializes the same snapshot. Views should dispatch explicit Command Center
@@ -596,8 +603,10 @@ Mobile and remote clients should consume a versioned authenticated API derived f
 the snapshot. Remote mutation will require explicit identity, authorization, replay
 protection, approval visibility, transport encryption, and revocation.
 
-No remote server, VPS control plane, mobile app, or public network listener is present
-in this milestone.
+The authenticated remote surface now exists as the headless server plus web
+Command Center over Tailscale Serve (loopback bind, password + session +
+CSRF; see `SERVER.md`). No VPS control plane, mobile app, or public network
+listener is present.
 
 ## 20. Future scheduled automations
 

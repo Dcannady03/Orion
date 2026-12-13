@@ -1,11 +1,13 @@
 # Orion Server — Persistent Runtime and Local API
 
-> **Phase B: authenticated, remotely reachable over the tailnet.** The server
-> binds loopback only and serves **no** endpoint without a session cookie
-> (except the login endpoint itself). Remote access goes through Tailscale
-> Serve, which terminates TLS and proxies to loopback — Orion never binds a
-> network interface and is never exposed to the public internet (no Funnel,
-> no port forwarding).
+> **Phase C stage 1: web Command Center login and read-only dashboard.**
+> The server binds loopback only and serves **no** API endpoint without a
+> session cookie (except the login endpoint itself). The one static page at
+> `/` contains no data; it logs in through the API and renders the
+> authenticated snapshot. Remote access goes through Tailscale Serve, which
+> terminates TLS and proxies to loopback — Orion never binds a network
+> interface and is never exposed to the public internet (no Funnel, no port
+> forwarding).
 
 ## Quick start
 
@@ -21,7 +23,7 @@ python -m orion.main --server-setup
 python -m orion.main --server
 
 # 4. From any device on the tailnet, open the Serve URL and log in.
-#    https://daniels-server.tail807316.ts.net/api/healthz
+#    https://daniels-server.tail807316.ts.net/
 ```
 
 `--server` starts Orion headless: it builds the same service graph as the
@@ -197,10 +199,15 @@ server:
 ### Phone setup
 
 1. Install Tailscale on the phone and sign in to the same tailnet.
-2. Open `https://daniels-server.tail807316.ts.net/api/healthz` in the browser —
-   an unauthenticated request answers `401`, which proves the tunnel works.
-3. Log in at `POST /api/auth/login` (the web Command Center in Phase C will
-   be the real phone UI; until then the API is the interface).
+2. Open `https://daniels-server.tail807316.ts.net/` in the browser.
+3. Log in with the server password. The dashboard shows jobs awaiting
+   approval/review, active and queued jobs, recent activity, and the raw
+   snapshot. Stage 1 is read-only: approval and job controls arrive in
+   stage 2 and will call the same preview → token → confirm API flow.
+
+> Note: some gig-work apps (for example Walmart Spark Driver) flag any
+> active VPN, including Tailscale. Disconnect Tailscale while using those
+> apps; Orion stays reachable from other tailnet devices meanwhile.
 
 ## Singleton lock
 
@@ -407,6 +414,28 @@ operator through the Mission Coordinator's resolve workflow
 of `ran`, `did-not-run`, or `cannot-determine`) — the same workflow the
 console uses. There is no second execution path.
 
+## Web Command Center (Phase C)
+
+Stage 1 serves one static page (`orion/server/web/index.html`, vanilla
+HTML/CSS/JS, no build step and no npm) at `GET /` and `GET /index.html`.
+The page contains no state: unauthenticated visitors get only the login
+form, and every byte of dashboard data comes from the authenticated
+`/api/*` endpoints. Login posts to `POST /api/auth/login`; the session
+cookie and the session-bound CSRF token are handled exactly as Phase B
+designed, and logout calls `POST /api/auth/logout`.
+
+The page is served with a restrictive Content-Security-Policy
+(`default-src 'none'`, inline style/script only, `connect-src 'self'`),
+`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and
+`Cache-Control: no-store`. Only those two exact paths are static;
+everything else goes through the API dispatch table and auth gate. If the
+page file is missing, `/` falls through to the API (401 unauthenticated)
+instead of failing — the API keeps working without the UI.
+
+Stage 1 is read-only. Approvals, job controls, and mission advances are
+stage 2 and must reuse the existing preview → state-bound token → confirm
+flow; no approval may fire from a page load or a bare link.
+
 ## Lifecycle
 
 - **Graceful shutdown:** Ctrl+C (or Ctrl+Break on Windows) triggers a bounded
@@ -427,9 +456,8 @@ console uses. There is no second execution path.
   temporary user-data root for testing — never experiment against the real
   `~/.orion` data.
 
-## What is not in Phase B
+## What is not in Phase C stage 1
 
-The web UI (Phase C), the scheduled task at boot (Phase D), and durable
-event cursors are still later phases. The server is started manually and
-stopped with Ctrl+C; the API is the interface until the Command Center UI
-lands.
+Approval/job/mission controls in the web UI (Phase C stage 2), the
+scheduled task at boot (Phase D), and durable event cursors are still
+later phases. The server is started manually and stopped with Ctrl+C.

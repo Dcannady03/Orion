@@ -272,6 +272,10 @@ or autonomous scheduler.
       cursor/limit pagination; see `SERVER.md`)
 - [ ] Durable event cursors for the local API
 - [ ] Desktop Command Center GUI
+- [x] Web Command Center stage 1 (login + read-only dashboard at `/`,
+      served by the headless server; see `SERVER.md`)
+- [ ] Web Command Center stage 2 (approvals and job/mission controls via
+      the preview -> token -> confirm API flow)
 - [x] Authenticated remote/mobile controls (Phase B: password + sessions +
       CSRF, Tailscale Serve; see `SERVER.md`) — scheduled automation remains
 - [ ] Scheduled automation

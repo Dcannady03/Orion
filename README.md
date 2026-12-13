@@ -554,6 +554,13 @@ AI Team and future execution services report lifecycle state while preserving Or
 approval gate. See `docs/ORION_V1_COMMAND_CENTER.md` for the architecture, schemas,
 storage, security contract, CLI, migration policy, and v1.0 roadmap.
 
+The headless server (`python -m orion.main --server`) serves a web Command
+Center at `/`: a login page and a read-only dashboard (jobs awaiting
+approval/review, active and queued jobs, recent activity) rendered from the
+authenticated snapshot API. It binds loopback only; remote access goes
+through Tailscale Serve with password + session + CSRF auth. See
+`docs/SERVER.md` for setup, the API, and the security model.
+
 ## Reusable Agent System
 
 Orion separates workflow roles from reusable agents. Permanent versioned YAML profiles

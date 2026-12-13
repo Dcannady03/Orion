@@ -1,4 +1,11 @@
-# Unreleased — Mission Coordinator, Mission Engine, Event Bus, Goal Engine, Command Center, Agent System, Image Center, Automatic Validation, and Documentation Review
+# Unreleased
+
+- Added Phase C stage 1 web Command Center: the headless server serves a
+  static login page and read-only dashboard at `/` (vanilla HTML/CSS/JS, no
+  build step). The page holds no state; login, session, and CSRF reuse the
+  Phase B auth, and dashboard data comes only from the authenticated
+  snapshot API. Served with a restrictive CSP and no-store caching.
+  Approval and job controls are stage 2. — Mission Coordinator, Mission Engine, Event Bus, Goal Engine, Command Center, Agent System, Image Center, Automatic Validation, and Documentation Review
 
 - Added Orion v0.8.7 Mission Coordinator Phase 2 using the existing typed
   `team.implement`, `team.validate`, and `team.documentation_review` application
